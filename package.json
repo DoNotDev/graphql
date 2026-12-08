@@ -1,6 +1,6 @@
 {
   "name": "@donotdev/graphql",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": false,
   "type": "module",
   "license": "MIT",
@@ -27,8 +27,8 @@
     "test:watch": "vitest"
   },
   "peerDependencies": {
-    "@donotdev/core": "^0.3.2",
-    "@donotdev/functions": "^0.3.2",
+    "@donotdev/core": "^0.4.0",
+    "@donotdev/functions": "^0.4.0",
     "valibot": "^1.5.0"
   },
   "peerDependenciesMeta": {

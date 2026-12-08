@@ -386,6 +386,8 @@ export class GraphQLCrudAdapter implements ICrudAdapter {
    *   3. Empty bulk short-circuits to a zeroed result with no GraphQL call.
    *   4. Input order preserved per bucket in the returned ids.
    *   5. Response validated against {@link validateBulkOutcome} — drift fails loud.
+   *   6. `updates[*].expectedUpdatedAt` (optimistic locking) is ignored: not
+   *      sent, no version check, never a `conflict`.
    *
    * @example
    * const result = await adapter.bulk('events', {
@@ -422,9 +424,11 @@ export class GraphQLCrudAdapter implements ICrudAdapter {
 
     try {
       // 3. Validate wire body at the boundary.
+      //    `expectedUpdatedAt` (optimistic locking) is not sent: `BulkUpdate`
+      //    declares only `id` and `patch`, and no version is checked.
       const wireBody = v.parse(BulkRequestSchema, {
         inserts,
-        updates,
+        updates: updates.map(({ id, patch }) => ({ id, patch })),
         deletes,
       });
 
