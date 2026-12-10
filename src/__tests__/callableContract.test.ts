@@ -84,6 +84,28 @@ describe('GraphQLCallableProvider — ICallableProvider contract', () => {
     );
   });
 
+  it('call() merges options.idempotencyKey into the input as the body field', async () => {
+    const c = createMockClient({ mutateResult: { deleteAccount: null } });
+    const p = new GraphQLCallableProvider(c);
+    await p.call('deleteAccount', { userId: '123' }, { idempotencyKey: 'k-1' });
+    expect(c.mutate).toHaveBeenCalledWith(
+      expect.stringContaining('deleteAccount'),
+      { input: { userId: '123', idempotencyKey: 'k-1' } }
+    );
+  });
+
+  it.each([[null], [['a']], ['text']])(
+    'call() with a key throws on non-object data (%j) rather than drop the key',
+    async (data) => {
+      const c = createMockClient();
+      const p = new GraphQLCallableProvider(c);
+      await expect(
+        p.call('deleteAccount', data, { idempotencyKey: 'k-1' })
+      ).rejects.toThrow('idempotency key');
+      expect(c.mutate).not.toHaveBeenCalled();
+    }
+  );
+
   it('call() returns typed result on success', async () => {
     const c = createMockClient({
       mutateResult: {

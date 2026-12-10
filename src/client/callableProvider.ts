@@ -10,8 +10,12 @@
  * @author AMBROISE PARK Consulting
  */
 
-import type { ICallableProvider } from '@donotdev/core';
-import { wrapCrudError, DoNotDevError } from '@donotdev/core';
+import type { CallableOptions, ICallableProvider } from '@donotdev/core';
+import {
+  wrapCrudError,
+  DoNotDevError,
+  withIdempotencyKey,
+} from '@donotdev/core';
 
 import type { GraphQLClient } from './graphqlClient';
 
@@ -36,7 +40,19 @@ import type { GraphQLClient } from './graphqlClient';
 export class GraphQLCallableProvider implements ICallableProvider {
   constructor(private readonly client: GraphQLClient) {}
 
-  async call<TReq, TRes>(functionName: string, data: TReq): Promise<TRes> {
+  /**
+   * `options.idempotencyKey` travels as the body field `idempotencyKey` inside the mutation input (the GraphQL client sends no per-call request headers).
+   *
+   * @throws {Error} When a key is given and `data` is not a plain object (a dropped key would turn a retried write into a second write)
+   */
+  async call<TReq, TRes>(
+    functionName: string,
+    data: TReq,
+    options?: CallableOptions
+  ): Promise<TRes> {
+    const input = options?.idempotencyKey
+      ? withIdempotencyKey(data, options.idempotencyKey)
+      : (data as Record<string, unknown>);
     try {
       const mutation = `
         mutation Call_${functionName}($input: JSON) {
@@ -44,10 +60,10 @@ export class GraphQLCallableProvider implements ICallableProvider {
         }
       `;
 
-      // why (both casts): CallableProvider's TReq/TRes are caller-asserted; the resolver's JSON has no schema here
+      // why (casts): CallableProvider's TReq/TRes are caller-asserted; the resolver's JSON has no schema here
       const result = await this.client.mutate<Record<string, unknown>>(
         mutation,
-        { input: data as Record<string, unknown> }
+        { input }
       );
 
       return result[functionName] as TRes;
