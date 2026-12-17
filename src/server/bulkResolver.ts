@@ -20,7 +20,7 @@
 
 import * as v from 'valibot';
 
-import { BulkRequestSchema, DoNotDevError } from '@donotdev/core/server';
+import { BulkRequestSchema, describeEntity, DoNotDevError } from '@donotdev/core/server';
 import type {
   BulkRequest,
   BulkResponse,
@@ -29,7 +29,7 @@ import type {
   UserRole,
   dndevSchema,
 } from '@donotdev/core/server';
-import { executeBulk } from '@donotdev/functions/shared';
+import { executeBulk, roleCaller } from '@donotdev/functions/shared';
 import type { ExecuteBulkParams } from '@donotdev/functions/shared';
 
 // =============================================================================
@@ -41,6 +41,11 @@ import type { ExecuteBulkParams } from '@donotdev/functions/shared';
  * {@link ExecuteBulkParams} that callers must supply — `collection`, `ops`,
  * `uid`, and `userRole` are derived by the resolver from the entity + GraphQL
  * context at call time.
+ *
+ * The bulk demands of each row only the required fields its caller supplies (CRUD rule 9); the
+ * consumer's store (`transact`) must refuse a row about to be stored without a required field
+ * outside the statuses that may hold an incomplete row (`storedRequiredIssues` of `@donotdev/core`,
+ * or a database check like the Supabase `required` CHECK).
  *
  * @template TRow - Row type for documentation; runtime is opaque.
  *
@@ -303,8 +308,9 @@ export function createBulkResolver<TRow = unknown>(
       draftCreateSchema: draftSchema,
       readStored,
       access,
-      uid: ctx.uid,
-      userRole: ctx.userRole,
+      // What each row must send for this caller (CRUD rule 9); the consumer's store checks rows
+      fieldRules: describeEntity(entity),
+      caller: roleCaller({ uid: ctx.uid, userRole: ctx.userRole }),
       mintInsertId,
       stampInsertMetadata,
       stampUpdateMetadata,
